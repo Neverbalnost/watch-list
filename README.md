@@ -1,4 +1,4 @@
-# Watch lust
+# Watchlust
 
 A shared watch list for Lena, Zsolt and Kitti. Add movies and books, tick what you've seen.
 Live at https://neverbalnost.github.io/watch-list/
