@@ -27,3 +27,4 @@ If you set up the database before a change, run the matching `migration-*.sql` o
 ## Portraits
 
 The portraits are cut from `portraits/original.png`: fox = Lena, raccoon = Zsolt, cat = Kitti.
+Column order is set by `COLUMN_ORDER` in `index.html` (member ids; currently Kitti, Zsolt, Lena).

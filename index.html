@@ -135,9 +135,10 @@
 const CONFIG = {
   SUPABASE_URL: "https://umiqasoywokgharygoyl.supabase.co",
   SUPABASE_ANON_KEY: "sb_publishable_wMMbNdcVQC4p_7m5UveTWA_eL4JhFuE",  // Project settings > API Keys > publishable (or legacy anon) key
-  // Optional real portraits: put files next to this page and list them
-  // in column order, e.g. ["portraits/1.png", "portraits/2.png", "portraits/3.png"]
-  PORTRAITS: ["portraits/lena.png?v=6", "portraits/zsolt.png?v=6", "portraits/kitti.png?v=6"],
+  // Portrait per person, by their member id in the database (1 Lena, 2 Zsolt, 3 Kitti).
+  PORTRAITS: { 1: "portraits/lena.png?v=6", 2: "portraits/zsolt.png?v=6", 3: "portraits/kitti.png?v=6" },
+  // Left-to-right column order, by member id.
+  COLUMN_ORDER: [3, 2, 1],
 };
 
 // ---------- Placeholder pixel portraits (12x12) ----------
@@ -265,14 +266,14 @@ if (DEMO) {
 function renderHead() {
   const row = $("headRow");
   row.querySelectorAll("th.check").forEach(th => th.remove());
-  state.members.forEach((m, i) => {
+  state.members.forEach(m => {
     const th = document.createElement("th");
     th.className = "check";
     const box = document.createElement("div");
     box.className = "person" + (m.id === state.me ? " me" : "");
     let pic;
-    if (CONFIG.PORTRAITS[i]) { pic = new Image(); pic.src = CONFIG.PORTRAITS[i]; pic.alt = m.name; }
-    else pic = placeholderPortrait(i);
+    if (CONFIG.PORTRAITS[m.id]) { pic = new Image(); pic.src = CONFIG.PORTRAITS[m.id]; pic.alt = m.name; }
+    else pic = placeholderPortrait(m.id - 1);
     const name = document.createElement("span");
     name.textContent = m.name;
     box.append(pic, name);
@@ -355,6 +356,8 @@ function renderRows() {
 async function refresh() {
   try {
     state = await api.state(token);
+    const pos = id => { const i = CONFIG.COLUMN_ORDER.indexOf(id); return i < 0 ? 99 + id : i; };
+    state.members.sort((a, b) => pos(a.id) - pos(b.id));
     const me = state.members.find(m => m.id === state.me);
     $("who").innerHTML = `Signed in as <b></b>`;
     $("who").querySelector("b").textContent = me ? me.name : "?";
