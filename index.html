@@ -14,7 +14,15 @@
   body { margin: 0; background: var(--bg); color: var(--text);
          font: 16px/1.4 ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace; }
   main { max-width: 760px; margin: 0 auto; padding: 24px 16px 80px; }
-  h1 { font-size: 28px; margin: 0 0 4px; letter-spacing: 1px; }
+  h1 { font-size: 28px; margin: 0 0 4px; letter-spacing: 1px; display: inline-block;
+       cursor: default; transition: text-shadow .3s; }
+  /* Neon glow that pulses between teal and hot pink while hovered. */
+  h1:hover { animation: neon 1.6s ease-in-out infinite alternate; }
+  @keyframes neon {
+    from { color: #e9fffd; text-shadow: 0 0 6px var(--accent), 0 0 14px var(--accent), 0 0 28px var(--accent), 0 0 48px var(--ok); }
+    to   { color: #fff0f7; text-shadow: 0 0 6px var(--ok), 0 0 14px var(--ok), 0 0 28px var(--ok), 0 0 48px var(--accent); }
+  }
+  .who { margin-top: 4px !important; }
   .who { color: var(--muted); margin: 0 0 20px; font-size: 14px; }
   .who b { color: var(--ok); }
 
