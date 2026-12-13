@@ -1,0 +1,341 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Watch lust</title>
+<style>
+  :root {
+    --bg: #1d1b26; --panel: #2a2736; --line: #3d3950; --text: #f1ecdf;
+    --muted: #a59fb8; --accent: #ffb454; --ok: #7bd88f;
+    --c1: #ff7a90; --c2: #6cc5ff; --c3: #b993ff;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+         font: 16px/1.4 ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace; }
+  main { max-width: 760px; margin: 0 auto; padding: 24px 16px 80px; }
+  h1 { font-size: 28px; margin: 0 0 4px; letter-spacing: 1px; }
+  .who { color: var(--muted); margin: 0 0 20px; font-size: 14px; }
+  .who b { color: var(--accent); }
+
+  form.add { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 16px; }
+  form.add input, form.add select, form.add button, .filters select {
+    font: inherit; color: var(--text); background: var(--panel);
+    border: 2px solid var(--line); padding: 8px 10px; border-radius: 0; }
+  form.add input { flex: 1 1 240px; }
+  form.add button { background: var(--accent); color: #1d1b26; border-color: var(--accent);
+                    font-weight: bold; cursor: pointer; }
+  .filters { display: flex; gap: 8px; margin-bottom: 8px; align-items: center;
+             color: var(--muted); font-size: 14px; }
+
+  table { width: 100%; border-collapse: separate; border-spacing: 0; }
+  /* The portraits row sticks to the top of the screen while the list scrolls. */
+  thead th { position: sticky; top: 0; z-index: 2; background: var(--bg);
+             padding: 10px 4px 8px; border-bottom: 2px solid var(--line);
+             vertical-align: bottom; }
+  thead th.title-col { text-align: left; color: var(--muted); font-weight: normal; font-size: 14px; }
+  .person { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+  .person canvas, .person img { width: 56px; height: 56px; image-rendering: pixelated;
+             border: 3px solid var(--line); background: var(--panel); }
+  .person.me canvas, .person.me img { border-color: var(--accent); }
+  .person span { font-size: 12px; color: var(--muted); max-width: 72px;
+                 overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .person.me span { color: var(--accent); }
+
+  td { padding: 10px 4px; border-bottom: 1px solid var(--line); }
+  td.check { width: 80px; text-align: center; }
+  .kind { display: inline-block; font-size: 11px; padding: 1px 6px; margin-right: 8px;
+          border: 1px solid var(--line); color: var(--muted); text-transform: uppercase; }
+  .del { background: none; border: none; color: var(--muted); cursor: pointer;
+         font: inherit; margin-left: 6px; opacity: 0; }
+  tr:hover .del { opacity: 1; }
+
+  /* Pixel checkboxes */
+  input[type=checkbox] { appearance: none; width: 26px; height: 26px; margin: 0;
+       border: 3px solid var(--line); background: var(--panel); cursor: pointer;
+       vertical-align: middle; }
+  input[type=checkbox]:checked { background: var(--ok); border-color: var(--ok);
+       box-shadow: inset 0 0 0 3px var(--panel); }
+  input[type=checkbox]:disabled { cursor: default; opacity: .9; }
+  input[type=checkbox]:not(:disabled) { border-color: var(--accent); }
+
+  .empty, .msg { color: var(--muted); text-align: center; padding: 32px 0; }
+  .banner { background: #3a2f1a; border: 2px solid var(--accent); padding: 8px 12px;
+            margin-bottom: 16px; font-size: 14px; }
+  .banner select { font: inherit; }
+  .hidden { display: none; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Watch lust</h1>
+  <p class="who" id="who"></p>
+  <div class="banner hidden" id="demo"></div>
+
+  <div id="app" class="hidden">
+    <form class="add" id="addForm">
+      <input id="title" placeholder="Add a movie or book…" maxlength="200" required>
+      <select id="kind">
+        <option value="movie">Movie</option>
+        <option value="book">Book</option>
+        <option value="series">Series</option>
+        <option value="other">Other</option>
+      </select>
+      <button>Add</button>
+    </form>
+
+    <div class="filters">
+      Show
+      <select id="filterKind">
+        <option value="">everything</option>
+        <option value="movie">movies</option>
+        <option value="book">books</option>
+        <option value="series">series</option>
+        <option value="other">other</option>
+      </select>
+      <select id="filterSeen">
+        <option value="">any</option>
+        <option value="unseen-me">not seen by me</option>
+        <option value="unseen-all">not seen by anyone</option>
+      </select>
+    </div>
+
+    <table>
+      <thead><tr id="headRow"><th class="title-col">Title</th></tr></thead>
+      <tbody id="rows"></tbody>
+    </table>
+  </div>
+  <p class="msg" id="msg"></p>
+</main>
+
+<script>
+// ---------------------------------------------------------------
+// Settings. Leave SUPABASE_URL empty to try the page in demo mode
+// (data is kept only in this browser).
+// ---------------------------------------------------------------
+const CONFIG = {
+  SUPABASE_URL: "",       // e.g. "https://abcdefgh.supabase.co"
+  SUPABASE_ANON_KEY: "",  // Project settings > API > anon public key
+  // Optional real portraits: put files next to this page and list them
+  // in column order, e.g. ["portraits/1.png", "portraits/2.png", "portraits/3.png"]
+  PORTRAITS: [],
+};
+
+// ---------- Placeholder pixel portraits (12x12) ----------
+// Letters map to colors below; "." is transparent.
+const PIXELS = [
+  [ // 1: long hair
+    "....hhhh....","..hhhhhhhh..",".hhhhhhhhhh.",".hhssssssshh",".hsseesseshh",
+    ".hssssssssh.",".hsssmmsssh.","hhhssssssshh","hh.tttttt.hh","h.tttttttt.h",
+    "..tttttttt..","..tttttttt.."],
+  [ // 2: short hair + glasses
+    "............","...hhhhhh...","..hhhhhhhh..","..hssssssh..","..gggsgggs..",
+    "..sgesgegs..","..ssssssss..","..sssmmsss..","...ssssss...","..tttttttt..",
+    ".tttttttttt.",".tttttttttt."],
+  [ // 3: hat
+    "...aaaaaa...","..aaaaaaaa..",".aaaaaaaaaa.","..hssssssh..","..sseesses..",
+    "..ssssssss..","..sssmmsss..","...ssssss...","....ssss....","..tttttttt..",
+    ".tttttttttt.",".tttttttttt."],
+];
+const PALETTES = [
+  { h: "#8a4b2a", s: "#f2c9a0", e: "#1d1b26", m: "#c0485a", t: "#ff7a90", g: "#1d1b26", a: "#000" },
+  { h: "#2b2b3a", s: "#e0b088", e: "#1d1b26", m: "#a0483a", t: "#6cc5ff", g: "#1d1b26", a: "#000" },
+  { h: "#d9b44a", s: "#f6d7b8", e: "#1d1b26", m: "#c0485a", t: "#b993ff", g: "#1d1b26", a: "#7bd88f" },
+];
+function placeholderPortrait(i) {
+  const c = document.createElement("canvas");
+  c.width = c.height = 12;
+  const ctx = c.getContext("2d");
+  const grid = PIXELS[i % 3], pal = PALETTES[i % 3];
+  grid.forEach((row, y) => [...row].forEach((ch, x) => {
+    if (ch === ".") return;
+    ctx.fillStyle = pal[ch]; ctx.fillRect(x, y, 1, 1);
+  }));
+  return c;
+}
+
+// ---------- Backend: Supabase (real) or localStorage (demo) ----------
+const DEMO = !CONFIG.SUPABASE_URL;
+
+async function rpc(fn, args) {
+  const r = await fetch(`${CONFIG.SUPABASE_URL}/rest/v1/rpc/${fn}`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      apikey: CONFIG.SUPABASE_ANON_KEY,
+      Authorization: `Bearer ${CONFIG.SUPABASE_ANON_KEY}`,
+    },
+    body: JSON.stringify(args),
+  });
+  if (!r.ok) throw new Error((await r.json().catch(() => ({}))).message || r.statusText);
+  return r.status === 204 ? null : r.json();
+}
+
+const demoStore = {
+  load() {
+    return JSON.parse(localStorage.getItem("wl-demo") || "null") || {
+      members: [{ id: 1, name: "Lena" }, { id: 2, name: "Zsolt" }, { id: 3, name: "Kitty" }],
+      items: [
+        { id: 3, title: "Dune: Part Two", kind: "movie", added_by: 1, seen: [1, 3] },
+        { id: 2, title: "The Left Hand of Darkness", kind: "book", added_by: 2, seen: [2] },
+        { id: 1, title: "Perfect Days", kind: "movie", added_by: 3, seen: [] },
+      ],
+      nextId: 4,
+    };
+  },
+  save(d) { localStorage.setItem("wl-demo", JSON.stringify(d)); },
+};
+
+const api = {
+  async state(token) {
+    if (!DEMO) return rpc("wl_state", { p_token: token });
+    const d = demoStore.load();
+    return { me: Number(token), members: d.members, items: d.items };
+  },
+  async add(token, title, kind) {
+    if (!DEMO) return rpc("wl_add", { p_token: token, p_title: title, p_kind: kind });
+    const d = demoStore.load();
+    d.items.unshift({ id: d.nextId++, title, kind, added_by: Number(token), seen: [] });
+    demoStore.save(d);
+  },
+  async setSeen(token, item, seen) {
+    if (!DEMO) return rpc("wl_set_seen", { p_token: token, p_item: item, p_seen: seen });
+    const d = demoStore.load(), me = Number(token);
+    const it = d.items.find(i => i.id === item);
+    it.seen = it.seen.filter(m => m !== me);
+    if (seen) it.seen.push(me);
+    demoStore.save(d);
+  },
+  async remove(token, item) {
+    if (!DEMO) return rpc("wl_delete", { p_token: token, p_item: item });
+    const d = demoStore.load();
+    d.items = d.items.filter(i => !(i.id === item && i.added_by === Number(token)));
+    demoStore.save(d);
+  },
+};
+
+// ---------- Login link: page.html#t=<token> ----------
+function getToken() {
+  const m = location.hash.match(/t=([^&]+)/);
+  if (m) {
+    localStorage.setItem("wl-token", m[1]);
+    history.replaceState(null, "", location.pathname + location.search); // hide token from the address bar
+  }
+  return localStorage.getItem("wl-token");
+}
+
+// ---------- UI ----------
+const $ = id => document.getElementById(id);
+let token = getToken();
+let state = null;
+
+if (DEMO) {
+  if (!token || !["1", "2", "3"].includes(token)) token = "1";
+  $("demo").classList.remove("hidden");
+  $("demo").innerHTML = `Demo mode: data stays in this browser. Viewing as
+    <select id="demoUser"><option value="1">Lena</option><option value="2">Zsolt</option>
+    <option value="3">Kitty</option></select>`;
+  $("demoUser").value = token;
+  $("demoUser").onchange = e => { token = e.target.value; refresh(); };
+}
+
+function renderHead() {
+  const row = $("headRow");
+  row.querySelectorAll("th.check").forEach(th => th.remove());
+  state.members.forEach((m, i) => {
+    const th = document.createElement("th");
+    th.className = "check";
+    const box = document.createElement("div");
+    box.className = "person" + (m.id === state.me ? " me" : "");
+    let pic;
+    if (CONFIG.PORTRAITS[i]) { pic = new Image(); pic.src = CONFIG.PORTRAITS[i]; pic.alt = m.name; }
+    else pic = placeholderPortrait(i);
+    const name = document.createElement("span");
+    name.textContent = m.name;
+    box.append(pic, name);
+    th.append(box);
+    row.append(th);
+  });
+}
+
+function renderRows() {
+  const fk = $("filterKind").value, fs = $("filterSeen").value;
+  const items = state.items.filter(it =>
+    (!fk || it.kind === fk) &&
+    (fs !== "unseen-me" || !it.seen.includes(state.me)) &&
+    (fs !== "unseen-all" || it.seen.length === 0));
+  const tb = $("rows");
+  tb.innerHTML = "";
+  if (!items.length) {
+    tb.innerHTML = `<tr><td colspan="4" class="empty">Nothing here yet.</td></tr>`;
+    return;
+  }
+  for (const it of items) {
+    const tr = document.createElement("tr");
+    const td = document.createElement("td");
+    const kind = document.createElement("span");
+    kind.className = "kind"; kind.textContent = it.kind;
+    td.append(kind, document.createTextNode(it.title));
+    if (it.added_by === state.me) {
+      const del = document.createElement("button");
+      del.className = "del"; del.title = "Remove"; del.textContent = "✕";
+      del.onclick = async () => {
+        if (!confirm(`Remove “${it.title}”?`)) return;
+        await api.remove(token, it.id); refresh();
+      };
+      td.append(del);
+    }
+    tr.append(td);
+    for (const m of state.members) {
+      const c = document.createElement("td");
+      c.className = "check";
+      const cb = document.createElement("input");
+      cb.type = "checkbox";
+      cb.checked = it.seen.includes(m.id);
+      cb.disabled = m.id !== state.me;           // you can only tick your own column
+      cb.title = `${m.name}${cb.checked ? " has seen this" : ""}`;
+      cb.onchange = async () => {
+        try { await api.setSeen(token, it.id, cb.checked); refresh(); }
+        catch (e) { cb.checked = !cb.checked; alert(e.message); }
+      };
+      c.append(cb);
+      tr.append(c);
+    }
+    tb.append(tr);
+  }
+}
+
+async function refresh() {
+  try {
+    state = await api.state(token);
+    const me = state.members.find(m => m.id === state.me);
+    $("who").innerHTML = `Signed in as <b></b>`;
+    $("who").querySelector("b").textContent = me ? me.name : "?";
+    $("app").classList.remove("hidden");
+    $("msg").textContent = "";
+    renderHead();
+    renderRows();
+  } catch (e) {
+    $("app").classList.add("hidden");
+    $("msg").textContent = "This page needs your personal link. Ask Lena for yours.";
+  }
+}
+
+$("addForm").onsubmit = async e => {
+  e.preventDefault();
+  const title = $("title").value.trim();
+  if (!title) return;
+  await api.add(token, title, $("kind").value);
+  $("title").value = "";
+  refresh();
+};
+$("filterKind").onchange = renderRows;
+$("filterSeen").onchange = renderRows;
+
+if (!DEMO && !token) $("msg").textContent = "This page needs your personal link. Ask Lena for yours.";
+else refresh();
+// Pick up changes the other two made, when you come back to the tab.
+document.addEventListener("visibilitychange", () => { if (!document.hidden && token) refresh(); });
+</script>
+</body>
+</html>
