@@ -20,6 +20,10 @@ Without settings the page runs in **demo mode**: the data stays in your own brow
 To revoke a link, set a new token for that person:
 `update members set token = encode(gen_random_bytes(18), 'hex') where id = 2;`
 
+## Updates
+
+If you set up the database before a change, run the matching `migration-*.sql` once in SQL Editor.
+
 ## Portraits
 
 Put three square pixel-art images in `portraits/` and list them in `PORTRAITS`

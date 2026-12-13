@@ -20,6 +20,7 @@ create table if not exists items (
   title      text not null check (char_length(title) between 1 and 200),
   kind       text not null check (kind in ('movie', 'book', 'series', 'other')),
   added_by   smallint references members(id),
+  comment    text check (comment is null or char_length(comment) <= 1000),
   created_at timestamptz not null default now()
 );
 
@@ -59,19 +60,20 @@ begin
     'members', (select json_agg(json_build_object('id', id, 'name', name) order by id) from members),
     'items', coalesce((
       select json_agg(json_build_object(
-        'id', i.id, 'title', i.title, 'kind', i.kind, 'added_by', i.added_by,
+        'id', i.id, 'title', i.title, 'kind', i.kind, 'added_by', i.added_by, 'comment', i.comment,
         'seen', coalesce((select json_agg(s.member_id) from seen s where s.item_id = i.id), '[]'::json)
       ) order by i.created_at desc)
       from items i), '[]'::json)
   );
 end $$;
 
-create or replace function wl_add(p_token text, p_title text, p_kind text) returns bigint
-language plpgsql security definer set search_path = public as $$
+create or replace function wl_add(p_token text, p_title text, p_kind text, p_comment text default null)
+returns bigint language plpgsql security definer set search_path = public as $$
 declare me members; new_id bigint;
 begin
   me := _member_for(p_token);
-  insert into items (title, kind, added_by) values (trim(p_title), p_kind, me.id)
+  insert into items (title, kind, added_by, comment)
+  values (trim(p_title), p_kind, me.id, nullif(trim(p_comment), ''))
   returning id into new_id;
   return new_id;
 end $$;
@@ -99,7 +101,7 @@ begin
 end $$;
 
 revoke all on function _member_for(text) from public, anon, authenticated;
-grant execute on function wl_state(text), wl_add(text, text, text),
+grant execute on function wl_state(text), wl_add(text, text, text, text),
   wl_set_seen(text, bigint, boolean), wl_delete(text, bigint) to anon;
 
 -- After running, get the three personal tokens with:

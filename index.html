@@ -23,6 +23,8 @@
     font: inherit; color: var(--text); background: var(--panel);
     border: 2px solid var(--line); padding: 8px 10px; border-radius: 0; }
   form.add input { flex: 1 1 240px; }
+  form.add textarea { flex: 1 1 100%; font: inherit; font-size: 14px; color: var(--text);
+       background: var(--panel); border: 2px solid var(--line); padding: 8px 10px; resize: vertical; }
   form.add button { background: var(--accent); color: #1d1b26; border-color: var(--accent);
                     font-weight: bold; cursor: pointer; }
   .filters { display: flex; gap: 8px; margin-bottom: 8px; align-items: center;
@@ -46,6 +48,15 @@
   td.check { width: 80px; text-align: center; }
   .kind { display: inline-block; font-size: 11px; padding: 1px 6px; margin-right: 8px;
           border: 1px solid var(--line); color: var(--muted); text-transform: uppercase; }
+  /* Recommendation popup: shows on hover, or on tap for phones. */
+  td.title-cell { position: relative; }
+  tr.has-comment td.title-cell { cursor: help; }
+  .note-mark { color: var(--accent); margin-left: 6px; font-size: 13px; }
+  .note { display: none; position: absolute; left: 4px; top: 100%; z-index: 3; width: min(420px, 85vw);
+          background: var(--panel); border: 2px solid var(--accent); padding: 8px 10px;
+          font-size: 14px; white-space: pre-wrap; box-shadow: 4px 4px 0 #0006; }
+  .note b { color: var(--accent); }
+  tr.has-comment:hover .note, tr.open .note { display: block; }
   .by { color: var(--muted); font-size: 13px; }
   .del { background: none; border: none; color: var(--muted); cursor: pointer;
          font: inherit; margin-left: 6px; opacity: 0; }
@@ -83,6 +94,8 @@
         <option value="other">Other</option>
       </select>
       <button>Add</button>
+      <textarea id="comment" rows="2" maxlength="1000"
+        placeholder="Why should the others watch or read it? (optional)"></textarea>
     </form>
 
     <div class="filters">
@@ -178,7 +191,7 @@ const demoStore = {
     return JSON.parse(localStorage.getItem("wl-demo") || "null") || {
       members: [{ id: 1, name: "Lena" }, { id: 2, name: "Zsolt" }, { id: 3, name: "Kitti" }],
       items: [
-        { id: 3, title: "Dune: Part Two", kind: "movie", added_by: 1, seen: [1, 3] },
+        { id: 3, title: "Dune: Part Two", kind: "movie", comment: "See it on the biggest screen you can find.", added_by: 1, seen: [1, 3] },
         { id: 2, title: "The Left Hand of Darkness", kind: "book", added_by: 2, seen: [2] },
         { id: 1, title: "Perfect Days", kind: "movie", added_by: 3, seen: [] },
       ],
@@ -194,10 +207,10 @@ const api = {
     const d = demoStore.load();
     return { me: Number(token), members: d.members, items: d.items };
   },
-  async add(token, title, kind) {
-    if (!DEMO) return rpc("wl_add", { p_token: token, p_title: title, p_kind: kind });
+  async add(token, title, kind, comment) {
+    if (!DEMO) return rpc("wl_add", { p_token: token, p_title: title, p_kind: kind, ...(comment ? { p_comment: comment } : {}) });
     const d = demoStore.load();
-    d.items.unshift({ id: d.nextId++, title, kind, added_by: Number(token), seen: [] });
+    d.items.unshift({ id: d.nextId++, title, kind, comment, added_by: Number(token), seen: [] });
     demoStore.save(d);
   },
   async setSeen(token, item, seen) {
@@ -275,6 +288,7 @@ function renderRows() {
   for (const it of items) {
     const tr = document.createElement("tr");
     const td = document.createElement("td");
+    td.className = "title-cell";
     const kind = document.createElement("span");
     kind.className = "kind"; kind.textContent = it.kind;
     td.append(kind, document.createTextNode(it.title));
@@ -283,6 +297,23 @@ function renderRows() {
       const by = document.createElement("span");
       by.className = "by"; by.textContent = ` (added by ${adder.name})`;
       td.append(by);
+    }
+    if (it.comment) {
+      tr.classList.add("has-comment");
+      const mark = document.createElement("span");
+      mark.className = "note-mark"; mark.textContent = "💬";
+      const note = document.createElement("div");
+      note.className = "note";
+      const who = document.createElement("b");
+      who.textContent = (adder ? adder.name : "?") + ": ";
+      note.append(who, document.createTextNode(it.comment));
+      td.append(mark, note);
+      td.onclick = e => {   // tap to open on phones
+        if (e.target.closest("button")) return;
+        const wasOpen = tr.classList.contains("open");
+        document.querySelectorAll("tr.open").forEach(r => r.classList.remove("open"));
+        if (!wasOpen) tr.classList.add("open");
+      };
     }
     if (it.added_by === state.me) {
       const del = document.createElement("button");
@@ -333,8 +364,8 @@ $("addForm").onsubmit = async e => {
   e.preventDefault();
   const title = $("title").value.trim();
   if (!title) return;
-  await api.add(token, title, $("kind").value);
-  $("title").value = "";
+  await api.add(token, title, $("kind").value, $("comment").value.trim());
+  $("title").value = ""; $("comment").value = "";
   refresh();
 };
 $("filterKind").onchange = renderRows;
