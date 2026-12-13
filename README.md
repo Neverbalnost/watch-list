@@ -26,5 +26,4 @@ If you set up the database before a change, run the matching `migration-*.sql` o
 
 ## Portraits
 
-Put three square pixel-art images in `portraits/` and list them in `PORTRAITS`
-in `index.html`, in column order (Lena, Zsolt, Kitti). Until then the page draws placeholders.
+The portraits are cut from `portraits/original.png`: fox = Lena, raccoon = Zsolt, cat = Kitti.
