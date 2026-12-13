@@ -74,6 +74,8 @@
             margin-bottom: 16px; font-size: 14px; }
   .banner select { font: inherit; }
   .hidden { display: none; }
+  .error { flex: 1 1 100%; margin: 0; color: #ff7a90; font-size: 14px; }
+  .error:empty { display: none; }
 </style>
 </head>
 <body>
@@ -94,6 +96,7 @@
       <button>Add</button>
       <textarea id="comment" rows="2" maxlength="1000"
         placeholder="Why should the others watch or read it? (optional)"></textarea>
+      <p class="error" id="addError"></p>
     </form>
 
     <div class="filters">
@@ -180,7 +183,10 @@ async function rpc(fn, args) {
     },
     body: JSON.stringify(args),
   });
-  if (!r.ok) throw new Error((await r.json().catch(() => ({}))).message || r.statusText);
+  if (!r.ok) {
+    const body = await r.json().catch(() => ({}));
+    throw new Error([body.message, body.hint].filter(Boolean).join(" ") || `${r.status} ${r.statusText}`);
+  }
   return r.status === 204 ? null : r.json();
 }
 
@@ -362,9 +368,18 @@ $("addForm").onsubmit = async e => {
   e.preventDefault();
   const title = $("title").value.trim();
   if (!title) return;
-  await api.add(token, title, $("kind").value, $("comment").value.trim());
-  $("title").value = ""; $("comment").value = "";
-  refresh();
+  const btn = e.submitter || $("addForm").querySelector("button");
+  btn.disabled = true;
+  try {
+    await api.add(token, title, $("kind").value, $("comment").value.trim());
+    $("title").value = ""; $("comment").value = "";
+    $("addError").textContent = "";
+    await refresh();
+  } catch (err) {
+    $("addError").textContent = "Couldn't add it: " + err.message;
+  } finally {
+    btn.disabled = false;
+  }
 };
 $("filterKind").onchange = renderRows;
 $("filterSeen").onchange = renderRows;
