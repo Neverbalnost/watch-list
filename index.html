@@ -176,7 +176,7 @@ async function rpc(fn, args) {
 const demoStore = {
   load() {
     return JSON.parse(localStorage.getItem("wl-demo") || "null") || {
-      members: [{ id: 1, name: "Lena" }, { id: 2, name: "Zsolt" }, { id: 3, name: "Kitty" }],
+      members: [{ id: 1, name: "Lena" }, { id: 2, name: "Zsolt" }, { id: 3, name: "Kitti" }],
       items: [
         { id: 3, title: "Dune: Part Two", kind: "movie", added_by: 1, seen: [1, 3] },
         { id: 2, title: "The Left Hand of Darkness", kind: "book", added_by: 2, seen: [2] },
@@ -236,7 +236,7 @@ if (DEMO) {
   $("demo").classList.remove("hidden");
   $("demo").innerHTML = `Demo mode: data stays in this browser. Viewing as
     <select id="demoUser"><option value="1">Lena</option><option value="2">Zsolt</option>
-    <option value="3">Kitty</option></select>`;
+    <option value="3">Kitti</option></select>`;
   $("demoUser").value = token;
   $("demoUser").onchange = e => { token = e.target.value; refresh(); };
 }

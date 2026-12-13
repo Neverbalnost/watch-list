@@ -1,6 +1,6 @@
 # Watch lust
 
-A shared watch list for Lena, Zsolt and Kitty. Add movies and books, tick what you've seen.
+A shared watch list for Lena, Zsolt and Kitti. Add movies and books, tick what you've seen.
 Live at https://neverbalnost.github.io/watch-list/
 
 Without settings the page runs in **demo mode**: the data stays in your own browser only.
@@ -23,4 +23,4 @@ To revoke a link, set a new token for that person:
 ## Portraits
 
 Put three square pixel-art images in `portraits/` and list them in `PORTRAITS`
-in `index.html`, in column order (Lena, Zsolt, Kitty). Until then the page draws placeholders.
+in `index.html`, in column order (Lena, Zsolt, Kitti). Until then the page draws placeholders.

@@ -35,7 +35,7 @@ alter table items   enable row level security;
 alter table seen    enable row level security;
 
 -- Names in column order. Change them here or later in Table Editor.
-insert into members (id, name) values (1, 'Lena'), (2, 'Zsolt'), (3, 'Kitty')
+insert into members (id, name) values (1, 'Lena'), (2, 'Zsolt'), (3, 'Kitti')
 on conflict (id) do nothing;
 
 -- Returns the member for a token, or raises.
