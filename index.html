@@ -87,6 +87,7 @@
   .banner select { font: inherit; }
   .auth { display: flex; flex-direction: column; gap: 10px; max-width: 340px; margin: 32px 0; }
   .auth h2 { margin: 0; font-size: 20px; }
+  .auth h2:empty, .auth-note:empty { display: none; }
   .auth-note { margin: 0; color: var(--muted); font-size: 14px; }
   .auth input, .auth button { font: inherit; color: var(--text); background-color: var(--panel);
        border: 2px solid var(--line); padding: 8px 10px; border-radius: 0; }
@@ -95,6 +96,12 @@
        font-weight: bold; cursor: pointer; }
   .who button { background: none; border: none; color: var(--muted); font: inherit; font-size: 13px;
        text-decoration: underline; cursor: pointer; margin-left: 10px; padding: 0; }
+  /* Logged-out landing: centred title and a Log in button. */
+  body.landing main { text-align: center; padding-top: 18vh; }
+  body.landing h1 { font-size: 44px; }
+  body.landing .auth { margin: 24px auto; text-align: left; }
+  .login-btn { font: inherit; font-weight: bold; background: var(--accent); color: #1d1b26;
+       border: 2px solid var(--accent); padding: 10px 28px; margin-top: 24px; cursor: pointer; }
   .hidden { display: none !important; }
   .error { flex: 1 1 100%; margin: 0; color: #ff7a90; font-size: 14px; }
   .error:empty { display: none; }
@@ -105,6 +112,8 @@
   <h1>Watchlust</h1>
   <p class="who" id="who"></p>
   <div class="banner hidden" id="demo"></div>
+
+  <button class="login-btn hidden" id="loginBtn">Log in</button>
 
   <form class="auth hidden" id="authForm" autocomplete="on">
     <h2 id="authTitle">Sign in</h2>
@@ -391,11 +400,11 @@ async function refresh() {
     state.members.sort((a, b) => pos(a.id) - pos(b.id));
     const me = state.members.find(m => m.id === state.me);
     if (state.needs_credentials) return showAuth("setup", me);
-    $("who").innerHTML = `Signed in as <b></b>`;
+    $("who").innerHTML = `Logged in as <b></b>`;
     $("who").querySelector("b").textContent = me ? me.name : "?";
     if (!DEMO) {
       const out = document.createElement("button");
-      out.textContent = "sign out";
+      out.textContent = "log out";
       out.onclick = async () => {
         try { await api.logout(token); } catch (e) {}
         localStorage.removeItem("wl-token"); token = null; showAuth("login");
@@ -403,6 +412,8 @@ async function refresh() {
       $("who").append(out);
     }
     $("authForm").classList.add("hidden");
+    $("loginBtn").classList.add("hidden");
+    document.body.classList.remove("landing");
     $("app").classList.remove("hidden");
     $("msg").textContent = "";
     renderHead();
@@ -424,16 +435,32 @@ function showAuth(mode, me) {
   $("authError").textContent = "";
   $("authForm").classList.remove("hidden");
   const setup = mode === "setup";
-  $("authTitle").textContent = setup ? `Welcome, ${me ? me.name : ""}!` : "Sign in";
-  $("authNote").textContent = setup
-    ? "Pick a username and password. You'll use them to sign in from now on, and your personal link will stop working."
-    : "First time here? Open the personal link Lena sent you.";
-  $("authPass2").classList.toggle("hidden", !setup);
-  $("authPass2").required = setup;
-  $("authPass").autocomplete = setup ? "new-password" : "current-password";
-  $("authBtn").textContent = setup ? "Save and continue" : "Sign in";
+  document.body.classList.add("landing");
+  if (!setup) {           // logged out: just the title and a Log in button
+    $("authForm").classList.add("hidden");
+    $("loginBtn").classList.remove("hidden");
+    $("authTitle").textContent = "";
+    $("authNote").textContent = "";
+    $("authPass2").classList.add("hidden"); $("authPass2").required = false;
+    $("authPass").autocomplete = "current-password";
+    $("authBtn").textContent = "Log in";
+    return;
+  }
+  $("loginBtn").classList.add("hidden");
+  $("authTitle").textContent = `Welcome, ${me ? me.name : ""}!`;
+  $("authNote").textContent = "Pick a username and password. You'll use them to log in from now on, and your personal link will stop working.";
+  $("authPass2").classList.remove("hidden");
+  $("authPass2").required = true;
+  $("authPass").autocomplete = "new-password";
+  $("authBtn").textContent = "Save and continue";
   $("authUser").focus();
 }
+
+$("loginBtn").onclick = () => {
+  $("loginBtn").classList.add("hidden");
+  $("authForm").classList.remove("hidden");
+  $("authUser").focus();
+};
 
 $("authForm").onsubmit = async e => {
   e.preventDefault();
