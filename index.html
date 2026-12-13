@@ -20,8 +20,12 @@
 
   form.add { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 16px; }
   form.add input, form.add select, form.add button, .filters select {
-    font: inherit; color: var(--text); background: var(--panel);
+    font: inherit; color: var(--text); background-color: var(--panel);
     border: 2px solid var(--line); padding: 8px 10px; border-radius: 0; }
+  /* Own pixel arrow on dropdowns, sitting a bit in from the right edge. */
+  select { appearance: none; -webkit-appearance: none; padding-right: 34px !important; cursor: pointer;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' shape-rendering='crispEdges'%3E%3Cpath fill='%23a59fb8' d='M0 0h10v2H8v2H6v2H4V4H2V2H0z'/%3E%3C/svg%3E");
+    background-repeat: no-repeat; background-position: right 12px center; background-size: 10px 6px; }
   form.add input { flex: 1 1 240px; }
   form.add textarea { flex: 1 1 100%; font: inherit; font-size: 14px; color: var(--text);
        background: var(--panel); border: 2px solid var(--line); padding: 8px 10px; resize: vertical; }
