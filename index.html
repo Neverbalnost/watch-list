@@ -114,8 +114,8 @@
 // (data is kept only in this browser).
 // ---------------------------------------------------------------
 const CONFIG = {
-  SUPABASE_URL: "",       // e.g. "https://abcdefgh.supabase.co"
-  SUPABASE_ANON_KEY: "",  // Project settings > API > anon public key
+  SUPABASE_URL: "https://umiqasoywokgharygoyl.supabase.co",
+  SUPABASE_ANON_KEY: "",  // Project settings > API Keys > publishable (or legacy anon) key
   // Optional real portraits: put files next to this page and list them
   // in column order, e.g. ["portraits/1.png", "portraits/2.png", "portraits/3.png"]
   PORTRAITS: [],
@@ -155,7 +155,7 @@ function placeholderPortrait(i) {
 }
 
 // ---------- Backend: Supabase (real) or localStorage (demo) ----------
-const DEMO = !CONFIG.SUPABASE_URL;
+const DEMO = !CONFIG.SUPABASE_URL || !CONFIG.SUPABASE_ANON_KEY;
 
 async function rpc(fn, args) {
   const r = await fetch(`${CONFIG.SUPABASE_URL}/rest/v1/rpc/${fn}`, {
@@ -163,7 +163,8 @@ async function rpc(fn, args) {
     headers: {
       "Content-Type": "application/json",
       apikey: CONFIG.SUPABASE_ANON_KEY,
-      Authorization: `Bearer ${CONFIG.SUPABASE_ANON_KEY}`,
+      // Legacy anon keys are JWTs and also go in Authorization; new sb_publishable_ keys don't.
+      ...(CONFIG.SUPABASE_ANON_KEY.startsWith("sb_") ? {} : { Authorization: `Bearer ${CONFIG.SUPABASE_ANON_KEY}` }),
     },
     body: JSON.stringify(args),
   });
