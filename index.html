@@ -46,6 +46,7 @@
   td.check { width: 80px; text-align: center; }
   .kind { display: inline-block; font-size: 11px; padding: 1px 6px; margin-right: 8px;
           border: 1px solid var(--line); color: var(--muted); text-transform: uppercase; }
+  .by { color: var(--muted); font-size: 13px; }
   .del { background: none; border: none; color: var(--muted); cursor: pointer;
          font: inherit; margin-left: 6px; opacity: 0; }
   tr:hover .del { opacity: 1; }
@@ -277,6 +278,12 @@ function renderRows() {
     const kind = document.createElement("span");
     kind.className = "kind"; kind.textContent = it.kind;
     td.append(kind, document.createTextNode(it.title));
+    const adder = state.members.find(m => m.id === it.added_by);
+    if (adder) {
+      const by = document.createElement("span");
+      by.className = "by"; by.textContent = ` (added by ${adder.name})`;
+      td.append(by);
+    }
     if (it.added_by === state.me) {
       const del = document.createElement("button");
       del.className = "del"; del.title = "Remove"; del.textContent = "✕";
