@@ -85,7 +85,17 @@
   .banner { background: #15302e; border: 2px solid var(--accent); padding: 8px 12px;
             margin-bottom: 16px; font-size: 14px; }
   .banner select { font: inherit; }
-  .hidden { display: none; }
+  .auth { display: flex; flex-direction: column; gap: 10px; max-width: 340px; margin: 32px 0; }
+  .auth h2 { margin: 0; font-size: 20px; }
+  .auth-note { margin: 0; color: var(--muted); font-size: 14px; }
+  .auth input, .auth button { font: inherit; color: var(--text); background-color: var(--panel);
+       border: 2px solid var(--line); padding: 8px 10px; border-radius: 0; }
+  .auth input:focus { outline: none; border-color: var(--accent); }
+  .auth button { background: var(--accent); border-color: var(--accent); color: #1d1b26;
+       font-weight: bold; cursor: pointer; }
+  .who button { background: none; border: none; color: var(--muted); font: inherit; font-size: 13px;
+       text-decoration: underline; cursor: pointer; margin-left: 10px; padding: 0; }
+  .hidden { display: none !important; }
   .error { flex: 1 1 100%; margin: 0; color: #ff7a90; font-size: 14px; }
   .error:empty { display: none; }
 </style>
@@ -95,6 +105,16 @@
   <h1>Watchlust</h1>
   <p class="who" id="who"></p>
   <div class="banner hidden" id="demo"></div>
+
+  <form class="auth hidden" id="authForm" autocomplete="on">
+    <h2 id="authTitle">Sign in</h2>
+    <p class="auth-note" id="authNote"></p>
+    <input id="authUser" name="username" autocomplete="username" placeholder="Username" required>
+    <input id="authPass" name="password" type="password" autocomplete="current-password" placeholder="Password" required>
+    <input id="authPass2" type="password" autocomplete="new-password" placeholder="Password again" class="hidden">
+    <button id="authBtn">Sign in</button>
+    <p class="error" id="authError"></p>
+  </form>
 
   <div id="app" class="hidden">
     <form class="add" id="addForm">
@@ -224,6 +244,9 @@ const api = {
     const d = demoStore.load();
     return { me: Number(token), members: d.members, items: d.items };
   },
+  login: (u, p) => rpc("wl_login", { p_username: u, p_password: p }),
+  setCredentials: (t, u, p) => rpc("wl_set_credentials", { p_token: t, p_username: u, p_password: p }),
+  logout: t => rpc("wl_logout", { p_token: t }),
   async add(token, title, kind, comment) {
     if (!DEMO) return rpc("wl_add", { p_token: token, p_title: title, p_kind: kind, ...(comment ? { p_comment: comment } : {}) });
     const d = demoStore.load();
@@ -367,17 +390,71 @@ async function refresh() {
     const pos = id => { const i = CONFIG.COLUMN_ORDER.indexOf(id); return i < 0 ? 99 + id : i; };
     state.members.sort((a, b) => pos(a.id) - pos(b.id));
     const me = state.members.find(m => m.id === state.me);
+    if (state.needs_credentials) return showAuth("setup", me);
     $("who").innerHTML = `Signed in as <b></b>`;
     $("who").querySelector("b").textContent = me ? me.name : "?";
+    if (!DEMO) {
+      const out = document.createElement("button");
+      out.textContent = "sign out";
+      out.onclick = async () => {
+        try { await api.logout(token); } catch (e) {}
+        localStorage.removeItem("wl-token"); token = null; showAuth("login");
+      };
+      $("who").append(out);
+    }
+    $("authForm").classList.add("hidden");
     $("app").classList.remove("hidden");
     $("msg").textContent = "";
     renderHead();
     renderRows();
   } catch (e) {
-    $("app").classList.add("hidden");
-    $("msg").textContent = "This page needs your personal link. Ask Lena for yours.";
+    if (DEMO || !/bad link/.test(e.message)) { $("msg").textContent = "Couldn't load the list: " + e.message; return; }
+    localStorage.removeItem("wl-token"); token = null;
+    showAuth("login");
   }
 }
+
+// ---------- Sign in / first-time setup ----------
+let authMode = "login";
+function showAuth(mode, me) {
+  authMode = mode;
+  $("app").classList.add("hidden");
+  $("who").textContent = "";
+  $("msg").textContent = "";
+  $("authError").textContent = "";
+  $("authForm").classList.remove("hidden");
+  const setup = mode === "setup";
+  $("authTitle").textContent = setup ? `Welcome, ${me ? me.name : ""}!` : "Sign in";
+  $("authNote").textContent = setup
+    ? "Pick a username and password. You'll use them to sign in from now on, and your personal link will stop working."
+    : "First time here? Open the personal link Lena sent you.";
+  $("authPass2").classList.toggle("hidden", !setup);
+  $("authPass2").required = setup;
+  $("authPass").autocomplete = setup ? "new-password" : "current-password";
+  $("authBtn").textContent = setup ? "Save and continue" : "Sign in";
+  $("authUser").focus();
+}
+
+$("authForm").onsubmit = async e => {
+  e.preventDefault();
+  const u = $("authUser").value.trim(), p = $("authPass").value;
+  $("authError").textContent = "";
+  if (authMode === "setup" && p !== $("authPass2").value) {
+    $("authError").textContent = "The two passwords don't match."; return;
+  }
+  $("authBtn").disabled = true;
+  try {
+    const session = authMode === "setup" ? await api.setCredentials(token, u, p) : await api.login(u, p);
+    token = session;
+    localStorage.setItem("wl-token", token);
+    $("authPass").value = ""; $("authPass2").value = "";
+    await refresh();
+  } catch (err) {
+    $("authError").textContent = err.message;
+  } finally {
+    $("authBtn").disabled = false;
+  }
+};
 
 $("addForm").onsubmit = async e => {
   e.preventDefault();
@@ -399,7 +476,7 @@ $("addForm").onsubmit = async e => {
 $("filterKind").onchange = renderRows;
 $("filterSeen").onchange = renderRows;
 
-if (!DEMO && !token) $("msg").textContent = "This page needs your personal link. Ask Lena for yours.";
+if (!DEMO && !token) showAuth("login");
 else refresh();
 // Pick up changes the other two made, when you come back to the tab.
 document.addEventListener("visibilitychange", () => { if (!document.hidden && token) refresh(); });

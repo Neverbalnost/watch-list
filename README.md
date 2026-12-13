@@ -15,10 +15,10 @@ Without settings the page runs in **demo mode**: the data stays in your own brow
 4. Get everyone's link: in SQL Editor run
    `select id, name, token from members order by id;`
    The link for each person is `https://neverbalnost.github.io/watch-list/#t=<token>`.
-   Opening it once remembers the person in that browser.
+   On first visit the page asks them to choose a username and password.
+   After that the link stops working and they sign in with those.
 
-To revoke a link, set a new token for that person:
-`update members set token = encode(gen_random_bytes(18), 'hex') where id = 2;`
+To reset someone's password, see the comment at the end of `migration-3-login.sql`.
 
 ## Updates
 
