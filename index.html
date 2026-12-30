@@ -72,6 +72,13 @@
          font: inherit; margin-left: 6px; opacity: 0; }
   tr:hover .del { opacity: 1; }
 
+  /* Bingo!: titles everyone has seen or read, above the rest of the list. */
+  .bingo-head td { padding: 16px 4px 8px; border-bottom: 2px solid var(--ok); color: var(--ok);
+                   font-size: 20px; font-weight: bold; letter-spacing: 1px; }
+  .bingo-head small { color: var(--muted); font-size: 13px; font-weight: normal; letter-spacing: 0; margin-left: 8px; }
+  #bingo tr:not(.bingo-head) td { background: #ff4fa314; }
+  #bingo tr:last-child td { border-bottom: 2px solid var(--ok); }
+
   /* Pixel checkboxes */
   input[type=checkbox] { appearance: none; width: 26px; height: 26px; margin: 0;
        border: 3px solid var(--line); background: var(--panel); cursor: pointer;
@@ -158,6 +165,7 @@
 
     <table>
       <thead><tr id="headRow"><th class="title-col">Title</th></tr></thead>
+      <tbody id="bingo"></tbody>
       <tbody id="rows"></tbody>
     </table>
   </div>
@@ -328,11 +336,15 @@ function renderRows() {
     (!fk || it.kind === fk) &&
     (fs !== "unseen-me" || !it.seen.includes(state.me)) &&
     (fs !== "unseen-all" || it.seen.length === 0));
-  const tb = $("rows");
+  // Titles ticked by every member live in Bingo! instead of the main list.
+  const isBingo = it => state.members.every(m => it.seen.includes(m.id));
+  const bingoCount = items.filter(isBingo).length;
+  const tb = $("rows"), bingo = $("bingo");
   tb.innerHTML = "";
-  if (!items.length) {
-    tb.innerHTML = `<tr><td colspan="4" class="empty">Nothing here yet.</td></tr>`;
-    return;
+  bingo.innerHTML = bingoCount
+    ? `<tr class="bingo-head"><td colspan="4">Bingo!<small>seen or read by all of us</small></td></tr>` : "";
+  if (bingoCount === items.length) {
+    tb.innerHTML = `<tr><td colspan="4" class="empty">${bingoCount ? "Nothing else on the list." : "Nothing here yet."}</td></tr>`;
   }
   for (const it of items) {
     const tr = document.createElement("tr");
@@ -389,7 +401,7 @@ function renderRows() {
       c.append(cb);
       tr.append(c);
     }
-    tb.append(tr);
+    (isBingo(it) ? bingo : tb).append(tr);
   }
 }
 
