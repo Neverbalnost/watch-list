@@ -1,0 +1,57 @@
+# Supabase pauses free projects after about a week without database activity,
+# which takes Watchlust offline. This makes a few small database requests a day.
+name: Keep database awake
+
+on:
+  schedule:
+    - cron: "17 3,9,15,21 * * *"   # four times a day, UTC
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [.github/workflows/keep-awake.yml]
+
+permissions:
+  actions: write   # only for the last step
+
+jobs:
+  check-in:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Query the database
+        env:
+          # Same public values as CONFIG in index.html. Change them in both places.
+          SUPABASE_URL: https://umiqasoywokgharygoyl.supabase.co
+          SUPABASE_KEY: sb_publishable_wMMbNdcVQC4p_7m5UveTWA_eL4JhFuE
+        run: |
+          # wl_state looks the token up in the members table. "keep-awake" is not a
+          # real token, so the database answers "bad link" and returns no list data.
+          # Getting that answer proves the request reached the database.
+          ask() {
+            curl -sS --max-time 30 -X POST "$SUPABASE_URL/rest/v1/rpc/wl_state" \
+              -H "apikey: $SUPABASE_KEY" -H "Content-Type: application/json" \
+              -d '{"p_token":"keep-awake"}' || true
+          }
+          ok=0
+          for attempt in 1 2 3 4 5 6; do
+            answer=$(ask)
+            if [[ "$answer" == *'"bad link"'* ]]; then
+              ok=$((ok + 1))
+              echo "Database answered ($ok of 3)."
+              [ "$ok" -eq 3 ] && exit 0
+              sleep 5
+            else
+              echo "Attempt $attempt: no answer from the database. Got: ${answer:-nothing}"
+              sleep 20
+            fi
+          done
+          echo "::error::The Watchlust database is not answering. It may be paused: open https://supabase.com/dashboard/project/umiqasoywokgharygoyl and click Resume project."
+          exit 1
+
+      # GitHub turns off schedules in public repos after 60 days without repo
+      # activity. Re-enabling the workflow on every run restarts that countdown.
+      - name: Keep this schedule switched on
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X PUT "repos/$GITHUB_REPOSITORY/actions/workflows/keep-awake.yml/enable"

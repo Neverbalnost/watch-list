@@ -24,6 +24,13 @@ To reset someone's password, see the comment at the end of `migration-3-login.sq
 
 If you set up the database before a change, run the matching `migration-*.sql` once in SQL Editor.
 
+## Keeping the database awake
+
+Supabase pauses free projects after about a week of low activity. The workflow in
+`.github/workflows/keep-awake.yml` queries the database four times a day to prevent that.
+If a run fails, the project may be paused: open it in the Supabase dashboard and click **Resume project**.
+If you change the Supabase URL or key in `index.html`, change it in the workflow too.
+
 ## Portraits
 
 The portraits are cut from `portraits/original.png`: fox = Lena, raccoon = Zsolt, cat = Kitti.
