@@ -112,6 +112,21 @@
   .hidden { display: none !important; }
   .error { flex: 1 1 100%; margin: 0; color: #ff7a90; font-size: 14px; }
   .error:empty { display: none; }
+
+  /* Phones: nothing may be wider than the screen. */
+  @media (max-width: 600px) {
+    form.add input { flex-basis: 100%; }
+    /* The last dropdown takes what's left of the row, not its longest option's width. */
+    #filterSeen { flex: 1 1 0; min-width: 0; text-overflow: ellipsis; }
+    /* Under 16px, iPhones zoom the page in when a field is tapped. */
+    .filters select, form.add textarea { font-size: 16px; }
+    /* Narrower person columns leave the rest of the width to the title. */
+    table { table-layout: fixed; }
+    thead th:not(.title-col), td.check { width: 60px; padding-left: 2px; padding-right: 2px; }
+    .person canvas, .person img { width: 54px; height: 54px; }
+    .person span { max-width: 56px; }
+    td.title-cell { overflow-wrap: anywhere; }
+  }
 </style>
 </head>
 <body>
